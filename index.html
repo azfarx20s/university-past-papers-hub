@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University Past Papers Hub | FET University of Sindh</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Navigation Header -->
+  <header class="navbar">
+    <div class="container nav-content">
+      <div class="brand">
+        <span class="brand-badge">FET • UoS</span>
+        <h1>University Past Papers Hub</h1>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary Navigation">
+        <button class="tab-btn active" data-tab="browseView">Browse Papers</button>
+        <button class="tab-btn" data-tab="uploadView">Upload Paper</button>
+        <button class="tab-btn" data-tab="adminView">
+          Admin Panel <span id="pendingBadge" class="badge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Notification Banner -->
+    <div id="toastMessage" class="toast hidden" role="status"></div>
+
+    <!-- ==================== VIEW 1: BROWSE PAPERS ==================== -->
+    <section id="browseView" class="view-section active">
+      <div class="section-header">
+        <h2>Find Verified Past Examination Papers</h2>
+        <p>Filter by semester, subject, exam type, or year to preview and download PDFs.</p>
+      </div>
+
+      <!-- Multi-Criteria Filter Bar -->
+      <div class="filter-card">
+        <div class="filter-grid">
+          <div class="input-group search-group">
+            <label for="searchInput">Search Subject or Code</label>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="e.g., Software Construction, SWE-302..."
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="semesterFilter">Semester</label>
+            <select id="semesterFilter">
+              <option value="all">All Semesters</option>
+              <option value="1st">1st Semester</option>
+              <option value="2nd">2nd Semester</option>
+              <option value="3rd">3rd Semester</option>
+              <option value="4th">4th Semester</option>
+              <option value="5th">5th Semester</option>
+              <option value="6th">6th Semester</option>
+              <option value="7th">7th Semester</option>
+              <option value="8th">8th Semester</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="examTypeFilter">Exam Type</label>
+            <select id="examTypeFilter">
+              <option value="all">All Types</option>
+              <option value="Midterm">Midterm</option>
+              <option value="Final">Final</option>
+              <option value="Quiz">Quiz / Sessional</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="yearFilter">Year</label>
+            <select id="yearFilter">
+              <option value="all">All Years</option>
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-footer">
+          <span id="resultsCount" class="results-text">Showing 0 papers</span>
+          <button type="button" id="resetFiltersBtn" class="btn btn-secondary btn-sm">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Past Papers Card Grid -->
+      <div id="papersGrid" class="papers-grid"></div>
+
+      <!-- Empty Search State -->
+      <div id="emptyState" class="empty-state hidden">
+        <h3>No matching past papers found</h3>
+        <p>Try clearing your filters or upload a missing paper for your classmates.</p>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: UPLOAD PAPER ==================== -->
+    <section id="uploadView" class="view-section">
+      <div class="section-header">
+        <h2>Contribute a Past Paper</h2>
+        <p>Uploaded PDFs are sent to the Admin moderation queue for verification before going live.</p>
+      </div>
+
+      <form id="uploadForm" class="form-card" novalidate>
+        <div class="form-grid">
+          <div class="input-group">
+            <label for="courseTitle">Subject Title *</label>
+            <input
+              type="text"
+              id="courseTitle"
+              placeholder="e.g., Software Construction and Development"
+              required
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="courseCode">Course Code *</label>
+            <input
+              type="text"
+              id="courseCode"
+              placeholder="e.g., SWE-312"
+              required
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="departmentInput">Department *</label>
+            <select id="departmentInput" required>
+              <option value="Software Engineering">Software Engineering</option>
+              <option value="Computer Science">Computer Science</option>
+              <option value="Information Technology">Information Technology</option>
+              <option value="Telecommunication">Telecommunication</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="semesterInput">Semester *</label>
+            <select id="semesterInput" required>
+              <option value="1st">1st Semester</option>
+              <option value="2nd">2nd Semester</option>
+              <option value="3rd">3rd Semester</option>
+              <option value="4th">4th Semester</option>
+              <option value="5th">5th Semester</option>
+              <option value="6th" selected>6th Semester</option>
+              <option value="7th">7th Semester</option>
+              <option value="8th">8th Semester</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="examTypeInput">Exam Type *</label>
+            <select id="examTypeInput" required>
+              <option value="Midterm">Midterm</option>
+              <option value="Final">Final</option>
+              <option value="Quiz">Quiz / Sessional</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="yearInput">Exam Year *</label>
+            <select id="yearInput" required>
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label for="uploaderName">Uploaded By (Student Name / Roll No) *</label>
+            <input
+              type="text"
+              id="uploaderName"
+              placeholder="e.g., Azfar Qadri (2K24/SWE/96)"
+              required
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="pdfFileInput">Select Past Paper (PDF only, max 10MB) *</label>
+            <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" required />
+          </div>
+        </div>
+
+        <p id="uploadError" class="error-text hidden"></p>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Submit Paper for Approval</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== VIEW 3: ADMIN MODERATION PANEL ==================== -->
+    <section id="adminView" class="view-section">
+      <div class="section-header admin-header-row">
+        <div>
+          <h2>Admin Moderation Dashboard</h2>
+          <p>Review newly uploaded papers and approve verified files for students.</p>
+        </div>
+        <button type="button" id="resetDemoBtn" class="btn btn-secondary btn-sm">
+          Reset Demo Data
+        </button>
+      </div>
+
+      <!-- Admin Summary Stats -->
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-label">Approved Papers</span>
+          <strong id="approvedCount" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Pending Approval</span>
+          <strong id="pendingCount" class="stat-value warning-text">0</strong>
+        </div>
+      </div>
+
+      <h3 class="sub-heading">Pending Submissions</h3>
+      <div id="pendingList" class="pending-list"></div>
+    </section>
+  </main>
+
+  <!-- ==================== IN-BROWSER PDF PREVIEW MODAL ==================== -->
+  <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Paper Preview</h3>
+          <span id="modalSubtitle" class="modal-meta"></span>
+        </div>
+        <div class="modal-actions">
+          <a id="modalDownloadBtn" href="#" download class="btn btn-primary btn-sm">
+            Download PDF
+          </a>
+          <button type="button" id="closeModalBtn" class="btn btn-secondary btn-sm">
+            Close
+          </button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <iframe id="pdfFrame" title="Past Paper PDF Preview"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>University Past Papers Hub • Department of Software Engineering, University of Sindh</p>
+    </div>
+  </footer>
+
+  <!-- Load Data Module First, Then Application Controller -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
