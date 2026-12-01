@@ -2,12 +2,12 @@
  * app.js
  * Application Logic & Controller Layer for University Past Papers Hub
  * Implements role-based access (Student vs. Admin), persistent PDF uploads,
- * multi-criteria filtering, and moderation workflows.
+ * multi-criteria filtering, and Admin moderation (Approve, Reject, Remove).
  */
 
 const STORAGE_KEY = "uos_past_papers_hub_v2";
 const AUTH_SESSION_KEY = "uos_admin_authenticated";
-const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (fits safely in browser storage)
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB
 
 // Admin Credentials
 const ADMIN_CREDENTIALS = {
@@ -45,6 +45,7 @@ const elements = {
   approvedCount: document.getElementById("approvedCount"),
   pendingCount: document.getElementById("pendingCount"),
   pendingList: document.getElementById("pendingList"),
+  approvedAdminList: document.getElementById("approvedAdminList"),
   resetDemoBtn: document.getElementById("resetDemoBtn"),
   toastMessage: document.getElementById("toastMessage"),
   previewModal: document.getElementById("previewModal"),
@@ -88,7 +89,7 @@ function savePapersToStorage() {
 }
 
 /**
- * Updates navigation tabs and role badge based on Student vs. Admin session.
+ * Updates navigation tabs, role badge, and views based on Student vs. Admin session.
  */
 function updateRoleUI() {
   if (isAdminLoggedIn) {
@@ -105,6 +106,7 @@ function updateRoleUI() {
     elements.roleStatusPill.classList.remove("admin-active");
     switchTab("browseView");
   }
+  renderAllViews();
 }
 
 /**
@@ -206,7 +208,7 @@ function switchTab(targetViewId) {
 }
 
 /**
- * Re-renders both the student browse grid and the admin moderation list.
+ * Re-renders both the student browse grid and the admin moderation lists.
  */
 function renderAllViews() {
   renderApprovedPapers();
@@ -255,11 +257,16 @@ function renderApprovedPapers() {
 
 /**
  * Builds HTML markup for an individual past paper card.
+ * Includes a Remove button exclusively when logged in as Admin.
  * @param {Object} paper - Approved paper object
  * @returns {string} HTML string
  */
 function createPaperCardMarkup(paper) {
   const fileName = `${paper.courseCode}_${paper.examType}_${paper.year}.pdf`;
+  const adminRemoveBtn = isAdminLoggedIn
+    ? `<button type="button" class="btn btn-danger btn-sm" style="grid-column: span 2;" onclick="deletePaper('${paper.id}')">Remove Paper</button>`
+    : "";
+
   return `
     <article class="paper-card">
       <div>
@@ -282,6 +289,7 @@ function createPaperCardMarkup(paper) {
         <a href="${paper.pdfUrl}" download="${escapeHtml(fileName)}" class="btn btn-primary btn-sm">
           Download
         </a>
+        ${adminRemoveBtn}
       </div>
     </article>
   `;
@@ -335,7 +343,6 @@ function handlePaperUpload(event) {
     return;
   }
 
-  // Read the real PDF file so it persists across page reloads
   const reader = new FileReader();
   reader.onload = function (loadEvent) {
     const pdfDataUrl = loadEvent.target.result;
@@ -376,7 +383,7 @@ function showUploadError(message) {
 }
 
 /**
- * Renders the Admin moderation dashboard and pending queue.
+ * Renders the Admin moderation dashboard (both Pending Queue and Published Papers).
  */
 function renderAdminDashboard() {
   const approvedPapers = papersList.filter((p) => p.status === "approved");
@@ -386,6 +393,7 @@ function renderAdminDashboard() {
   elements.pendingCount.textContent = pendingPapers.length;
   elements.pendingBadge.textContent = pendingPapers.length;
 
+  // 1. Render Pending Submissions Queue
   if (pendingPapers.length === 0) {
     elements.pendingList.innerHTML = `
       <div class="empty-state">
@@ -393,35 +401,70 @@ function renderAdminDashboard() {
         <p>No pending past papers waiting for review.</p>
       </div>
     `;
-    return;
-  }
-
-  elements.pendingList.innerHTML = pendingPapers
-    .map(
-      (paper) => `
-      <div class="pending-item">
-        <div>
-          <strong>${escapeHtml(paper.courseCode)} — ${escapeHtml(paper.courseTitle)}</strong>
-          <div class="paper-meta">
-            <span>${escapeHtml(paper.department)} • ${escapeHtml(paper.semester)} Semester • ${escapeHtml(paper.examType)} (${escapeHtml(paper.year)})</span>
-            <span>Submitted by: ${escapeHtml(paper.uploadedBy)}</span>
+  } else {
+    elements.pendingList.innerHTML = pendingPapers
+      .map(
+        (paper) => `
+        <div class="pending-item">
+          <div>
+            <strong>${escapeHtml(paper.courseCode)} — ${escapeHtml(paper.courseTitle)}</strong>
+            <div class="paper-meta">
+              <span>${escapeHtml(paper.department)} • ${escapeHtml(paper.semester)} Semester • ${escapeHtml(paper.examType)} (${escapeHtml(paper.year)})</span>
+              <span>Submitted by: ${escapeHtml(paper.uploadedBy)}</span>
+            </div>
+          </div>
+          <div class="pending-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openPreviewModal('${paper.id}')">
+              Inspect PDF
+            </button>
+            <button type="button" class="btn btn-success btn-sm" onclick="approvePaper('${paper.id}')">
+              Approve
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="rejectPaper('${paper.id}')">
+              Reject
+            </button>
           </div>
         </div>
-        <div class="pending-actions">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="openPreviewModal('${paper.id}')">
-            Inspect PDF
-          </button>
-          <button type="button" class="btn btn-success btn-sm" onclick="approvePaper('${paper.id}')">
-            Approve
-          </button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="rejectPaper('${paper.id}')">
-            Reject
-          </button>
-        </div>
+      `
+      )
+      .join("");
+  }
+
+  // 2. Render Published Papers List for Admin Removal
+  if (!elements.approvedAdminList) return;
+
+  if (approvedPapers.length === 0) {
+    elements.approvedAdminList.innerHTML = `
+      <div class="empty-state">
+        <h3>No published papers</h3>
+        <p>Approved past papers will appear here for management.</p>
       </div>
-    `
-    )
-    .join("");
+    `;
+  } else {
+    elements.approvedAdminList.innerHTML = approvedPapers
+      .map(
+        (paper) => `
+        <div class="pending-item">
+          <div>
+            <strong>${escapeHtml(paper.courseCode)} — ${escapeHtml(paper.courseTitle)}</strong>
+            <div class="paper-meta">
+              <span>${escapeHtml(paper.department)} • ${escapeHtml(paper.semester)} Semester • ${escapeHtml(paper.examType)} (${escapeHtml(paper.year)})</span>
+              <span>Uploaded by: ${escapeHtml(paper.uploadedBy)}</span>
+            </div>
+          </div>
+          <div class="pending-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openPreviewModal('${paper.id}')">
+              Preview
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deletePaper('${paper.id}')">
+              Remove Paper
+            </button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+  }
 }
 
 /**
@@ -449,6 +492,24 @@ function rejectPaper(paperId) {
   savePapersToStorage();
   renderAllViews();
   showToast("Submission rejected and removed from queue.");
+}
+
+/**
+ * Permanently removes an already published past paper (Admin only).
+ * @param {string} paperId - Unique paper identifier
+ */
+function deletePaper(paperId) {
+  if (!isAdminLoggedIn) return;
+  const paper = papersList.find((item) => item.id === paperId);
+  if (!paper) return;
+
+  const confirmed = confirm(`Are you sure you want to remove "${paper.courseCode} - ${paper.courseTitle}"?`);
+  if (!confirmed) return;
+
+  papersList = papersList.filter((item) => item.id !== paperId);
+  savePapersToStorage();
+  renderAllViews();
+  showToast(`Removed "${paper.courseTitle}" from the repository.`);
 }
 
 /**

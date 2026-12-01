@@ -212,7 +212,7 @@
       </form>
     </section>
 
-    <!-- ==================== VIEW 3: ADMIN MODERATION PANEL ==================== -->
+    <<!-- ==================== VIEW 3: ADMIN MODERATION PANEL ==================== -->
     <section id="adminView" class="view-section">
       <div class="section-header admin-header-row">
         <div>
@@ -223,6 +223,25 @@
           Reset Demo Data
         </button>
       </div>
+
+      <!-- Admin Summary Stats -->
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-label">Approved Papers</span>
+          <strong id="approvedCount" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Pending Approval</span>
+          <strong id="pendingCount" class="stat-value warning-text">0</strong>
+        </div>
+      </div>
+
+      <h3 class="sub-heading">Pending Submissions</h3>
+      <div id="pendingList" class="pending-list"></div>
+
+      <h3 class="sub-heading" style="margin-top: 30px;">Published Papers (Manage / Remove)</h3>
+      <div id="approvedAdminList" class="pending-list"></div>
+    </section>
 
       <!-- Admin Summary Stats -->
       <div class="stats-row">
