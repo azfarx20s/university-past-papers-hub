@@ -15,13 +15,26 @@
         <h1>University Past Papers Hub</h1>
       </div>
 
-      <nav class="nav-tabs" aria-label="Primary Navigation">
-        <button class="tab-btn active" data-tab="browseView">Browse Papers</button>
-        <button class="tab-btn" data-tab="uploadView">Upload Paper</button>
-        <button class="tab-btn" data-tab="adminView">
-          Admin Panel <span id="pendingBadge" class="badge">0</span>
-        </button>
-      </nav>
+      <div class="nav-right">
+        <nav class="nav-tabs" aria-label="Primary Navigation">
+          <button class="tab-btn active" data-tab="browseView">Browse Papers</button>
+          <button class="tab-btn" data-tab="uploadView">Upload Paper</button>
+          <button id="adminTabBtn" class="tab-btn hidden" data-tab="adminView">
+            Admin Panel <span id="pendingBadge" class="badge">0</span>
+          </button>
+        </nav>
+
+        <!-- Role Indicator & Login/Logout Button -->
+        <div class="role-controls">
+          <span id="roleStatusPill" class="role-pill">Role: Student</span>
+          <button type="button" id="openLoginBtn" class="btn btn-secondary btn-sm">
+            Admin Login
+          </button>
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm hidden">
+            Logout
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -44,7 +57,7 @@
             <input
               type="text"
               id="searchInput"
-              placeholder="e.g., Software Construction, SWE-302..."
+              placeholder="e.g., Software Construction, SWE-312..."
             />
           </div>
 
@@ -107,7 +120,7 @@
     <section id="uploadView" class="view-section">
       <div class="section-header">
         <h2>Contribute a Past Paper</h2>
-        <p>Uploaded PDFs are sent to the Admin moderation queue for verification before going live.</p>
+        <p>Select a PDF file from your computer. Submissions require Admin verification before appearing publicly.</p>
       </div>
 
       <form id="uploadForm" class="form-card" novalidate>
@@ -176,7 +189,7 @@
           </div>
 
           <div class="input-group">
-            <label for="uploaderName">Uploaded By (Student Name / Roll No) *</label>
+            <label for="uploaderName">Student Name & Roll No *</label>
             <input
               type="text"
               id="uploaderName"
@@ -186,7 +199,7 @@
           </div>
 
           <div class="input-group">
-            <label for="pdfFileInput">Select Past Paper (PDF only, max 10MB) *</label>
+            <label for="pdfFileInput">Choose PDF File (Max 4MB) *</label>
             <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" required />
           </div>
         </div>
@@ -204,7 +217,7 @@
       <div class="section-header admin-header-row">
         <div>
           <h2>Admin Moderation Dashboard</h2>
-          <p>Review newly uploaded papers and approve verified files for students.</p>
+          <p>Logged in as Administrator. Review pending student uploads and approve verified PDFs.</p>
         </div>
         <button type="button" id="resetDemoBtn" class="btn btn-secondary btn-sm">
           Reset Demo Data
@@ -227,6 +240,36 @@
       <div id="pendingList" class="pending-list"></div>
     </section>
   </main>
+
+  <!-- ==================== ADMIN LOGIN MODAL ==================== -->
+  <div id="loginModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="login-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>Administrator Authentication</h3>
+          <span class="modal-meta">Sign in to moderate and approve uploaded papers</span>
+        </div>
+        <button type="button" id="closeLoginBtn" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+
+      <form id="loginForm" class="login-body">
+        <div class="input-group">
+          <label for="adminUsername">Admin Username</label>
+          <input type="text" id="adminUsername" placeholder="Enter username" required />
+        </div>
+
+        <div class="input-group">
+          <label for="adminPassword">Password</label>
+          <input type="password" id="adminPassword" placeholder="Enter password" required />
+        </div>
+
+        <p class="demo-hint">Demo Credentials: <strong>admin</strong> / <strong>admin123</strong></p>
+        <p id="loginError" class="error-text hidden"></p>
+
+        <button type="submit" class="btn btn-primary full-width">Sign In as Admin</button>
+      </form>
+    </div>
+  </div>
 
   <!-- ==================== IN-BROWSER PDF PREVIEW MODAL ==================== -->
   <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true">
@@ -254,10 +297,10 @@
   <footer class="footer">
     <div class="container">
       <p>University Past Papers Hub • Department of Software Engineering, University of Sindh</p>
+      <span class="dev-credit">Developed by Muhammad Azfar</span>
     </div>
   </footer>
 
-  <!-- Load Data Module First, Then Application Controller -->
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>

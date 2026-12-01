@@ -1,19 +1,36 @@
 /**
  * app.js
  * Application Logic & Controller Layer for University Past Papers Hub
- * Implements modular functions for filtering, uploading, PDF previewing, and admin moderation.
+ * Implements role-based access (Student vs. Admin), persistent PDF uploads,
+ * multi-criteria filtering, and moderation workflows.
  */
 
-const STORAGE_KEY = "uos_past_papers_hub_v1";
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+const STORAGE_KEY = "uos_past_papers_hub_v2";
+const AUTH_SESSION_KEY = "uos_admin_authenticated";
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (fits safely in browser storage)
+
+// Admin Credentials
+const ADMIN_CREDENTIALS = {
+  username: "admin",
+  password: "admin123"
+};
 
 // Application State
 let papersList = [];
+let isAdminLoggedIn = false;
 
 // Cached DOM Elements
 const elements = {
   tabButtons: document.querySelectorAll(".tab-btn"),
   viewSections: document.querySelectorAll(".view-section"),
+  adminTabBtn: document.getElementById("adminTabBtn"),
+  roleStatusPill: document.getElementById("roleStatusPill"),
+  openLoginBtn: document.getElementById("openLoginBtn"),
+  logoutBtn: document.getElementById("logoutBtn"),
+  loginModal: document.getElementById("loginModal"),
+  closeLoginBtn: document.getElementById("closeLoginBtn"),
+  loginForm: document.getElementById("loginForm"),
+  loginError: document.getElementById("loginError"),
   searchInput: document.getElementById("searchInput"),
   semesterFilter: document.getElementById("semesterFilter"),
   examTypeFilter: document.getElementById("examTypeFilter"),
@@ -42,7 +59,9 @@ const elements = {
  * Initializes the application on DOM load.
  */
 function initApp() {
+  isAdminLoggedIn = sessionStorage.getItem(AUTH_SESSION_KEY) === "true";
   loadPapersFromStorage();
+  updateRoleUI();
   attachEventListeners();
   renderAllViews();
 }
@@ -56,26 +75,59 @@ function loadPapersFromStorage() {
 
   papersList = rawPapers.map((paper) => ({
     ...paper,
-    pdfUrl: paper.pdfUrl || createSamplePdfUrl(paper)
+    pdfUrl: paper.pdfDataUrl || createSamplePdfUrl(paper)
   }));
 }
 
 /**
- * Saves current paper metadata to localStorage.
+ * Saves current paper metadata and uploaded PDF data URLs to localStorage.
  */
 function savePapersToStorage() {
-  const serializablePapers = papersList.map(({ pdfUrl, ...metadata }) => metadata);
+  const serializablePapers = papersList.map(({ pdfUrl, ...rest }) => rest);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(serializablePapers));
+}
+
+/**
+ * Updates navigation tabs and role badge based on Student vs. Admin session.
+ */
+function updateRoleUI() {
+  if (isAdminLoggedIn) {
+    elements.adminTabBtn.classList.remove("hidden");
+    elements.openLoginBtn.classList.add("hidden");
+    elements.logoutBtn.classList.remove("hidden");
+    elements.roleStatusPill.textContent = "Role: Admin";
+    elements.roleStatusPill.classList.add("admin-active");
+  } else {
+    elements.adminTabBtn.classList.add("hidden");
+    elements.openLoginBtn.classList.remove("hidden");
+    elements.logoutBtn.classList.add("hidden");
+    elements.roleStatusPill.textContent = "Role: Student";
+    elements.roleStatusPill.classList.remove("admin-active");
+    switchTab("browseView");
+  }
 }
 
 /**
  * Binds all UI event listeners cleanly in one place.
  */
 function attachEventListeners() {
-  // Navigation tabs
   elements.tabButtons.forEach((button) => {
     button.addEventListener("click", () => switchTab(button.dataset.tab));
   });
+
+  // Authentication handlers
+  elements.openLoginBtn.addEventListener("click", () => {
+    elements.loginError.classList.add("hidden");
+    elements.loginForm.reset();
+    elements.loginModal.classList.remove("hidden");
+  });
+
+  elements.closeLoginBtn.addEventListener("click", () => {
+    elements.loginModal.classList.add("hidden");
+  });
+
+  elements.loginForm.addEventListener("submit", handleAdminLogin);
+  elements.logoutBtn.addEventListener("click", handleAdminLogout);
 
   // Search and filter inputs
   elements.searchInput.addEventListener("input", renderApprovedPapers);
@@ -95,13 +147,43 @@ function attachEventListeners() {
     showToast("Demo repository restored to initial state.");
   });
 
-  // Modal close handlers
+  // Preview Modal close handlers
   elements.closeModalBtn.addEventListener("click", closePreviewModal);
   elements.previewModal.addEventListener("click", (event) => {
-    if (event.target === elements.previewModal) {
-      closePreviewModal();
-    }
+    if (event.target === elements.previewModal) closePreviewModal();
   });
+}
+
+/**
+ * Authenticates Admin credentials and unlocks the moderation panel.
+ * @param {Event} event - Login form submit event
+ */
+function handleAdminLogin(event) {
+  event.preventDefault();
+  const username = document.getElementById("adminUsername").value.trim();
+  const password = document.getElementById("adminPassword").value;
+
+  if (username === ADMIN_CREDENTIALS.username && password === ADMIN_CREDENTIALS.password) {
+    isAdminLoggedIn = true;
+    sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+    elements.loginModal.classList.add("hidden");
+    updateRoleUI();
+    switchTab("adminView");
+    showToast("Logged in as Administrator.");
+  } else {
+    elements.loginError.textContent = "Invalid username or password. Try admin / admin123.";
+    elements.loginError.classList.remove("hidden");
+  }
+}
+
+/**
+ * Logs out the Administrator and returns to Student view.
+ */
+function handleAdminLogout() {
+  isAdminLoggedIn = false;
+  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  updateRoleUI();
+  showToast("Logged out. Switched back to Student view.");
 }
 
 /**
@@ -109,6 +191,11 @@ function attachEventListeners() {
  * @param {string} targetViewId - ID of the section to activate
  */
 function switchTab(targetViewId) {
+  if (targetViewId === "adminView" && !isAdminLoggedIn) {
+    elements.loginModal.classList.remove("hidden");
+    return;
+  }
+
   elements.tabButtons.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tab === targetViewId);
   });
@@ -212,7 +299,7 @@ function resetSearchFilters() {
 }
 
 /**
- * Validates and processes a new past paper PDF upload.
+ * Validates and reads a real PDF file upload as a persistent Data URL.
  * @param {Event} event - Form submit event
  */
 function handlePaperUpload(event) {
@@ -229,7 +316,6 @@ function handlePaperUpload(event) {
   const fileInput = document.getElementById("pdfFileInput");
   const selectedFile = fileInput.files[0];
 
-  // Input Validation
   if (!courseTitle || !courseCode || !uploadedBy || !selectedFile) {
     showUploadError("Please fill in all required fields and attach a PDF file.");
     return;
@@ -245,31 +331,39 @@ function handlePaperUpload(event) {
   }
 
   if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
-    showUploadError("File exceeds the 10 MB size limit.");
+    showUploadError("File exceeds the 4 MB size limit.");
     return;
   }
 
-  // Create new paper record in Pending state
-  const newPaper = {
-    id: "paper-" + Date.now(),
-    courseCode,
-    courseTitle,
-    department,
-    semester,
-    examType,
-    year,
-    uploadedBy,
-    status: "pending",
-    pdfUrl: URL.createObjectURL(selectedFile)
+  // Read the real PDF file so it persists across page reloads
+  const reader = new FileReader();
+  reader.onload = function (loadEvent) {
+    const pdfDataUrl = loadEvent.target.result;
+
+    const newPaper = {
+      id: "paper-" + Date.now(),
+      courseCode,
+      courseTitle,
+      department,
+      semester,
+      examType,
+      year,
+      uploadedBy,
+      status: "pending",
+      pdfDataUrl,
+      pdfUrl: pdfDataUrl
+    };
+
+    papersList.unshift(newPaper);
+    savePapersToStorage();
+    renderAllViews();
+
+    elements.uploadForm.reset();
+    switchTab("browseView");
+    showToast("PDF submitted! An Administrator must log in to approve it.");
   };
 
-  papersList.unshift(newPaper);
-  savePapersToStorage();
-  renderAllViews();
-
-  elements.uploadForm.reset();
-  switchTab("adminView");
-  showToast("Paper uploaded! It is now waiting for Admin approval.");
+  reader.readAsDataURL(selectedFile);
 }
 
 /**
@@ -335,6 +429,7 @@ function renderAdminDashboard() {
  * @param {string} paperId - Unique paper identifier
  */
 function approvePaper(paperId) {
+  if (!isAdminLoggedIn) return;
   const paper = papersList.find((item) => item.id === paperId);
   if (!paper) return;
 
@@ -349,6 +444,7 @@ function approvePaper(paperId) {
  * @param {string} paperId - Unique paper identifier
  */
 function rejectPaper(paperId) {
+  if (!isAdminLoggedIn) return;
   papersList = papersList.filter((item) => item.id !== paperId);
   savePapersToStorage();
   renderAllViews();
@@ -408,5 +504,4 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-// Start the application
 document.addEventListener("DOMContentLoaded", initApp);
